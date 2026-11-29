@@ -43,7 +43,8 @@ class StoreController extends Controller
             'status' => $validated['status'],
         ]);
 
-        return redirect()->route('stores.index')->with('success', 'ステータスを変更しました！');
+        // 選択した店舗の詳細画面(動的)なのでrouteの第二引数に$storeのようなルートパラメータを入れる
+        return redirect()->route('stores.show', $store)->with('success', 'ステータスを変更しました！');
     }
 
     public function showbest100()
@@ -163,5 +164,28 @@ class StoreController extends Controller
         ]);
 
         return redirect()->route('stores.create')->with('success', '情報を正式に登録しました！');
+    }
+
+    public function show(Store $store)
+    {
+        return view('stores.show', compact('store'));
+    }
+
+    public function edit(Store $store)
+    {
+        return view('stores.edit', compact('store'));
+    }
+
+    public function destroy(Store $store)
+    {
+
+        if (!empty($store->image_path) && Storage::disk('s3')->exists($store->image_path)) {
+            //画像削除
+            Storage::disk('s3')->delete($store->image_path);
+        }
+        // DBにあるデータ削除
+        $store->delete();
+
+        return redirect()->route('stores.index')->with('success', '店舗を削除しました。');
     }
 }

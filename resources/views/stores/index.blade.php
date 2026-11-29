@@ -46,6 +46,12 @@
     <main class="flex-1 p-10 md:px-16 md:py-12">
         <div class="max-w-4xl">
 
+            @if (session('success'))
+            <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-6">
+                {{ session('success') }}
+            </div>
+            @endif
+
             <!-- 上部ステータス切り替えタブ（DBの status カラムに対応） -->
             <div class="inline-flex bg-[#b4c6e7] rounded-sm overflow-hidden shadow-sm mb-10 divide-x divide-[#8fa8d6]">
                 <a href="{{ route('stores.index', ['status' => 'want']) }}"
@@ -106,10 +112,10 @@
 
                     <!-- 4. 詳細ボタンエリア -->
                     <div class="w-28 shrink-0 flex items-center justify-center">
-                        <button type="button"
+                        <a href="{{ route('stores.show', $store) }}"
                             class="bg-[#b4c6e7] hover:bg-[#9fb5de] text-gray-900 text-base font-medium px-5 py-2 rounded-md transition cursor-pointer">
                             詳細
-                        </button>
+                        </a>
                     </div>
 
                 </div>
@@ -184,7 +190,7 @@
             const form = document.getElementById('status-update-form');
             const storeNameEl = document.getElementById('status-modal-store-name');
             const optionButtons = modal.querySelectorAll('[data-status-option]');
-            
+
             //本来店舗ID必要だが動的にするため仮の文字列として '__STORE_ID__' を渡している
             const actionTemplate = "{{ route('stores.updateStatus', ['store' => '__STORE_ID__']) }}";
 
@@ -203,6 +209,7 @@
                     btn.classList.toggle('font-bold', isCurrent);
                 });
 
+                //openModalメソッドに関してただモーダル表示させるだけならこれだけでOK
                 modal.classList.remove('hidden');
                 modal.classList.add('flex');
             }
@@ -212,6 +219,8 @@
                 modal.classList.remove('flex');
             }
 
+            // 「ステータス変更モーダルを開くためのボタン（data-open-status-modal 属性が付いた要素）」をすべて探し出し
+            // それぞれをクリックしたときに openModal 関数を実行する仕組みを登録する処理
             document.querySelectorAll('[data-open-status-modal]').forEach((button) => {
                 button.addEventListener('click', function() {
                     openModal(this);
@@ -220,12 +229,14 @@
 
             closeBtn.addEventListener('click', closeModal);
 
+            // modal部分がクリックされたら閉じる
             modal.addEventListener('click', function(event) {
                 if (event.target === modal) {
                     closeModal();
                 }
             });
 
+            //Escape キーが押されたとき、モーダルが表示中であれば閉じる
             document.addEventListener('keydown', function(event) {
                 if (event.key === 'Escape' && !modal.classList.contains('hidden')) {
                     closeModal();

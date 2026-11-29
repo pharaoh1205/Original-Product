@@ -15,12 +15,14 @@
     <aside class="w-64 bg-blue-100/80 p-6 flex flex-col justify-between border-r border-blue-200">
         <div>
             <!-- プラスアイコン -->
-            <div class="w-16 h-16 bg-teal-500 rounded-2xl flex items-center justify-center text-white text-3xl font-bold shadow-md mb-12 cursor-pointer hover:bg-teal-600 transition">
-                +
-            </div>
+            <div class="flex justify-center mb-12">
+                <a href="{{ route('stores.create') }}" class="w-20 h-20 bg-teal-500 rounded-2xl flex items-center justify-center text-white text-4xl font-bold shadow-md cursor-pointer hover:bg-teal-600 transition">
+                    +
+                </a>
+            </div>    
             <!-- メニュー項目 -->
             <nav class="space-y-6">
-                <a href="#" class="flex items-center text-lg text-gray-700 font-medium hover:text-teal-600">
+                <a href="{{ route('stores.index') }}" class="flex items-center text-lg text-gray-700 font-medium hover:text-teal-600">
                     <span class="mr-3">📄</span>一覧
                 </a>
                 <a href="#" class="flex items-center text-lg text-gray-700 font-medium hover:text-teal-600">

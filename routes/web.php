@@ -46,3 +46,12 @@ Route::post('/api/extract-store-name', [LlmController::class, 'extractStoreName'
 
 // 店舗のステータス（want / visited / best100）を更新
 Route::patch('/stores/{store}/status', [StoreController::class, 'updateStatus'])->name('stores.updateStatus');
+
+// 店舗詳細画面を表示
+Route::get('/stores/{store}', [StoreController::class, 'show'])->name('stores.show');
+
+// 店舗編集画面を表示
+Route::get('/stores/{store}/edit', [StoreController::class, 'edit'])->name('stores.edit');
+
+// 店舗を削除
+Route::delete('/stores/{store}', [StoreController::class, 'destroy'])->name('stores.destroy');
