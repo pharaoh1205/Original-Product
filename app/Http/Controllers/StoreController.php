@@ -188,4 +188,48 @@ class StoreController extends Controller
 
         return redirect()->route('stores.index')->with('success', '店舗を削除しました。');
     }
+
+    //入力検証・S3画像差し替え・DB更新・詳細画面へリダイレクト
+    //（❶入力検証・❷S3画像差し替え・❸DB更新・❹詳細画面へリダイレクト）
+    public function update(Request $request, Store $store)
+    {
+        //❶入力検証
+        $validated = $request->validate([
+            'store_name' => 'required|string|max:255',
+            'google_maps_url' => 'nullable|url|max:2048',
+            'opening_hours' => 'nullable|string|max:255',
+            'memo' => 'nullable|string|max:5000',
+            'image' => 'nullable|image|max:5120',
+        ]);
+        //DBに更新する箱作成(ますは画像以外を定義)
+        $updateData = [
+            //$validatedの中から'store_name'をピンポイントで指定
+            'store_name' => $validated['store_name'],
+            //$validatedの中から'google_maps_url'を指定(以降も同様)
+            'google_maps_url' => $validated['google_maps_url'] ?? null,
+            'opening_hours' => $validated['opening_hours'] ?? null,
+            'memo' => $validated['memo'] ?? null,
+        ];
+
+        //❷S3画像差し替え
+        if ($request->hasFile('image')) {
+            $oldImagePath = $store->image_path;
+
+            //アップロードされた画像を Amazon S3 に保存し、その保存先パスを $newImagePath に入れている
+            $newImagePath = $request->file('image')->store('stores', 's3');
+
+            ////DBに更新する箱(画像を定義)
+            $updateData['image_path'] = $newImagePath;
+
+            //パス文字列が空（nullや ""）ではないか？かつ、そのパスのファイルが S3 上に実在するか
+            if (!empty($oldImagePath) && Storage::disk('s3')->exists($oldImagePath)) {
+                Storage::disk('s3')->delete($oldImagePath);
+            }
+        }
+        //❸DB更新
+        $store->update($updateData);
+
+        //❹詳細画面へリダイレクト
+        return redirect()->route('stores.show', $store);
+    }
 }

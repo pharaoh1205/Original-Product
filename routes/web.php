@@ -55,3 +55,6 @@ Route::get('/stores/{store}/edit', [StoreController::class, 'edit'])->name('stor
 
 // 店舗を削除
 Route::delete('/stores/{store}', [StoreController::class, 'destroy'])->name('stores.destroy');
+
+//入力検証・S3画像差し替え・DB更新・詳細画面へリダイレクト
+Route::put('/stores/{store}', [StoreController::class, 'update'])->name('stores.update');
