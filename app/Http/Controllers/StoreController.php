@@ -15,7 +15,10 @@ class StoreController extends Controller
     public function index(Request $request)
     {
         $status = $request->query('status', 'want');
+        $userId = Auth::id();
         $stores = Store::query()
+            // ログイン中ユーザーが登録した店舗だけを表示
+            ->where('user_id', $userId)
             // ① 条件チェック
             ->when(
                 in_array($status, ['want', 'visited', 'best100'], true),
@@ -35,6 +38,9 @@ class StoreController extends Controller
     //選択した店舗のステータス（行きたい・行った・百名店など）を更新する処理
     public function updateStatus(Request $request, Store $store)
     {
+        if ($store->user_id !== Auth::id()) {
+            abort(403);
+        }
         $validated = $request->validate([
             'status' => 'required|in:want,visited,best100',
         ]);
@@ -155,6 +161,7 @@ class StoreController extends Controller
 
 
         Store::create([
+            'user_id'         => Auth::id(),
             'store_name'      => $request->input('store_name'),
             'image_path'      => $finalPath, // 画像なしの場合は null
             'memo'            => $request->input('memo'),          // 追加
@@ -168,16 +175,25 @@ class StoreController extends Controller
 
     public function show(Store $store)
     {
+        if ($store->user_id !== Auth::id()) {
+            abort(403);
+        }
         return view('stores.show', compact('store'));
     }
 
     public function edit(Store $store)
     {
+        if ($store->user_id !== Auth::id()) {
+            abort(403);
+        }
         return view('stores.edit', compact('store'));
     }
 
     public function destroy(Store $store)
     {
+        if ($store->user_id !== Auth::id()) {
+            abort(403);
+        }
 
         if (!empty($store->image_path) && Storage::disk('s3')->exists($store->image_path)) {
             //画像削除
@@ -193,6 +209,9 @@ class StoreController extends Controller
     //（❶入力検証・❷S3画像差し替え・❸DB更新・❹詳細画面へリダイレクト）
     public function update(Request $request, Store $store)
     {
+        if ($store->user_id !== Auth::id()) {
+            abort(403);
+        }
         //❶入力検証
         $validated = $request->validate([
             'store_name' => 'required|string|max:255',
