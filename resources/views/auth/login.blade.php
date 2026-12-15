@@ -18,9 +18,9 @@
             <x-input-label for="password" :value="__('Password')" />
 
             <x-text-input id="password" class="block mt-1 w-full"
-                            type="password"
-                            name="password"
-                            required autocomplete="current-password" />
+                type="password"
+                name="password"
+                required autocomplete="current-password" />
 
             <x-input-error :messages="$errors->get('password')" class="mt-2" />
         </div>
@@ -35,6 +35,11 @@
 
         <div class="flex items-center justify-end mt-4">
             {{-- ★ 削除：パスワードリセット画面へのリンク（Route::has('password.request')） --}}
+
+            <a href="{{ route('register') }}"
+                class="w-1/3 text-center bg-[#b4c6e7] hover:bg-[#9fb5de] text-[#1e3a8a] font-bold py-2 px-3 rounded-xl transition text-sm">
+                新規登録はこちら
+            </a>
 
             <x-primary-button class="ms-3">
                 {{ __('Log in') }}

@@ -50,7 +50,7 @@ class StoreController extends Controller
         ]);
 
         // 選択した店舗の詳細画面(動的)なのでrouteの第二引数に$storeのようなルートパラメータを入れる
-        return redirect()->route('stores.show', $store)->with('success', 'ステータスを変更しました！');
+        return redirect()->route('stores.index')->with('success', 'ステータスを変更しました！');
     }
 
     public function showbest100()
@@ -170,7 +170,7 @@ class StoreController extends Controller
             // image_path などの左側（キー）が、データベース（stores テーブル）のカラム名を表している
         ]);
 
-        return redirect()->route('stores.create')->with('success', '情報を正式に登録しました！');
+        return redirect()->route('stores.index')->with('success', '情報を正式に登録しました！');
     }
 
     public function show(Store $store)
@@ -249,6 +249,6 @@ class StoreController extends Controller
         $store->update($updateData);
 
         //❹詳細画面へリダイレクト
-        return redirect()->route('stores.show', $store);
+        return redirect()->route('stores.index');
     }
 }

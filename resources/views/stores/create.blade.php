@@ -91,8 +91,11 @@
             </div>
         </div>
 
-        {{-- 右下の「検索」「手動で入力」ボタン --}}
+        {{-- 右下の「検索」「手動で入力」ボタン 再試行ボタン追加 --}}
         <div class="max-w-3xl w-full mx-auto pt-8 flex flex-col items-end space-y-3">
+            <button type="button" id="retry-btn" class="w-36 bg-black text-white py-2.5 px-6 rounded-xl font-bold hover:bg-gray-800 transition text-sm text-center">
+                再試行
+            </button>
             <button type="button" id="search-btn" class="w-36 bg-black text-white py-2.5 px-6 rounded-xl font-bold hover:bg-gray-800 transition text-sm text-center">
                 検索
             </button>
@@ -281,6 +284,181 @@
             }
 
             window.location.href = targetUrl;
+        });
+    </script>
+    <script>
+        // latestTempPath（S3一時パス）と latestOcrText（OCR抽出文字）を変数で保持
+        let latestTempPath = '';
+        let latestOcrText = '';
+
+        // LLM店名抽出 → Google Maps検索を実行する関数（OCR済みテキストがある場合）
+        function runLlmAndSearch(ocrText) {
+            if (!ocrText || ocrText.trim() === '') {
+                alert('OCRテキストがありません。');
+                return;
+            }
+
+            return fetch("{{ route('llm.extractStoreName') }}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    },
+                    body: JSON.stringify({
+                        ocr_text: ocrText
+                    })
+                })
+                .then(res => res.json())
+                .then(llmData => {
+                    if (!llmData) {
+                        return;
+                    }
+
+                    if (llmData.success) {
+                        console.log('抽出店名:', llmData.store_name);
+
+                        if (llmData.store_name && llmData.store_name.trim() !== '') {
+                            const extractedName = llmData.store_name.trim();
+
+                            $('#store-search-input').val(extractedName);
+                            runPlaceSearch(extractedName);
+                        } else {
+                            alert('店名を抽出できませんでした。店名を入力するか再試行してください。');
+                        }
+                    } else {
+                        console.error('店名抽出失敗:', llmData.message);
+                        alert('店名抽出失敗: ' + (llmData.message || ''));
+                    }
+                })
+                .catch(err => {
+                    console.error('LLM通信エラー:', err);
+                    alert('店名抽出の通信エラーが発生しました。');
+                });
+        }
+
+        // OCR → LLM店名抽出 → Google Maps検索を実行する関数
+        function runOcrAndSearch(tempPath) {
+            if (!tempPath || typeof tempPath !== 'string') {
+                alert('画像の一時パスが見つかりません。画像を再選択してください。');
+                return;
+            }
+
+            return fetch("{{ route('ocr.extract') }}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    },
+                    body: JSON.stringify({
+                        temp_path: tempPath
+                    })
+                })
+                .then(res => res.json())
+                .then(ocrData => {
+                    if (ocrData.success) {
+                        console.log('OCR結果:', ocrData.ocr_text);
+                        latestOcrText = ocrData.ocr_text || '';
+                        return runLlmAndSearch(latestOcrText);
+                    } else {
+                        console.error('OCR失敗:', ocrData.message);
+                        alert('OCR失敗: ' + (ocrData.message || '文字抽出に失敗しました'));
+                        return null;
+                    }
+                })
+                .catch(err => {
+                    console.error('OCR通信エラー:', err);
+                    alert('OCR通信エラーが発生しました。');
+                });
+        }
+
+        // ファイル選択欄で画像が選ばれたときに、画面にすぐプレビューを表示しつつ、サーバーへ一時アップロードし、手動入力リンクの更新と後続のOCR・検索処理を呼び出す」イベント処理
+        document.getElementById('store_image_file').addEventListener('change', function(event) {
+            const file = event.target.files[0];
+
+            if (!file) {
+                return;
+            }
+
+            // 新しい画像が選ばれたら前回のOCRテキストをリセット
+            latestOcrText = '';
+
+            // ① 即座にローカルでプレビューを表示する処理
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+                const preview = document.getElementById('preview-image');
+                const placeholder = document.getElementById('placeholder-content');
+
+                preview.src = e.target.result;
+                preview.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+            };
+
+            reader.readAsDataURL(file);
+
+            // ② FormDataを作成して非同期（Ajax）でサーバーへ送信
+            const formData = new FormData();
+            formData.append('store_image', file);
+
+            const statusDiv = document.getElementById('upload-status');
+            statusDiv.classList.remove('hidden');
+
+            fetch("{{ route('stores.uploadImage') }}", {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    },
+                    body: formData
+                })
+                .then(response => response.json())
+                .then(data => {
+                    statusDiv.classList.add('hidden');
+
+                    if (data.success && data.temp_path) {
+                        latestTempPath = data.temp_path;
+
+                        // ③ 「手動で入力」ボタンのリンク先に ?temp_path=xxx を付与する
+                        const manualBtn = document.getElementById('manual-input-btn');
+                        const baseUrl = "{{ route('stores.finalcreate') }}";
+
+                        manualBtn.href = `${baseUrl}?temp_path=${encodeURIComponent(data.temp_path)}`;
+
+                        // OCR → LLM店名抽出 → 検索を実行
+                        runOcrAndSearch(latestTempPath);
+                    } else {
+                        alert('一時アップロードに失敗しました: ' + (data.message || ''));
+                    }
+                })
+                .catch(error => {
+                    statusDiv.classList.add('hidden');
+                    console.error('Error:', error);
+                    alert('通信エラーが発生しました。');
+                });
+        });
+
+        // 「再試行」ボタンクリック時：進行状況に応じて段階的に再実行
+        document.getElementById('retry-btn').addEventListener('click', function() {
+            const inputKeyword = ($('#store-search-input').val() || '').trim();
+
+            // 1. #store-search-input に入力があれば Google Maps 検索のみ実行
+            if (inputKeyword !== '') {
+                runPlaceSearch(inputKeyword);
+                return;
+            }
+
+            // 2. OCR済みテキストがあれば LLM店名抽出 → Google Maps 検索を実行
+            if (latestOcrText && latestOcrText.trim() !== '') {
+                runLlmAndSearch(latestOcrText);
+                return;
+            }
+
+            // 3. 一時画像パスがあれば OCR → LLM店名抽出 → Google Maps 検索を実行
+            if (latestTempPath && latestTempPath.trim() !== '') {
+                runOcrAndSearch(latestTempPath);
+                return;
+            }
+
+            alert('再試行できるデータがありません。画像をアップロードするか店名を入力してください。');
         });
     </script>
 </body>
